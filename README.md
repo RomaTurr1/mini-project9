@@ -1,16 +1,66 @@
-# React + Vite
+# Химический калькулятор (Мини-проект № 9)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Многостраничное React-приложение для разбора химических формул, расчёта молярной массы и массовых долей, пересчёта граммов в моли и сверки с базой данных PubChem.
 
-Currently, two official plugins are available:
+- **Вариант:** № 1 (`aspirin — C9H8O4`, `CuSO4·5H2O`)
+- **Уровень:** Продвинутый
+- **Задача варианта:** Режим «Раствор» — расчёт массы вещества по объёму и молярной концентрации (`m = C × V × M`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Возможности
 
-## React Compiler
+- **Собственный стековый парсер** в `src/lib/chem.js`: поддержка вложенных скобок `()` и `[]`, гидратов (`·`, `*`, `.`), начальных коэффициентов, формулы Хилла, массовых долей, пересчёта `г ↔ моль`, `savedReducer` и подсветка позиции синтаксической ошибки.
+- **Сверка с PubChem** по кнопке с кэшированием в `Map`, отображением структурной формулы, `%` расхождения и проверкой совпадения состава (`sameComposition`).
+- **Поиск по формуле (`fastformula`)** в PubChem со списком найденных CID.
+- **Уравнивание простых реакций** (`balanceReaction`, коэффициенты 1–10) с модульными тестами.
+- **Интерактивная таблица Менделеева** (`/table`, 119 элементов) и карточки элементов (`/element/:symbol`).
+- **Избранное** (`/saved`) через `useReducer` + `localStorage` (`JSON.parse` в `try/catch`).
+- **Ссылки на расчёт** через query-параметр `/?f=CuSO4·5H2O`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Журнал данных (разведка API)
 
-## Expanding the Oxlint configuration
+### а) Сверка обоих веществ варианта
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+1. **Aspirin (`C9H8O4`)** — запрос `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/aspirin/property/MolecularFormula,MolecularWeight,IUPACName/JSON`:
+   ```json
+   {
+     "CID": 2244,
+     "MolecularFormula": "C9H8O4",
+     "MolecularWeight": "180.16",
+     "IUPACName": "2-acetyloxybenzoic acid"
+   }
+   ```
+   - Наша молярная масса: `180.159` г/моль
+   - Масса из PubChem: `"180.16"` (приходит в виде **строки**, а не числа, поэтому `percentDiff` преобразует `reference` через `Number()`)
+   - Расхождение: `0.001%`
+
+2. **Медный купорос (`CuSO4·5H2O`)** — запрос `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/copper(II)%20sulfate%20pentahydrate/property/MolecularFormula,MolecularWeight,IUPACName/JSON`:
+   ```json
+   {
+     "CID": 24463,
+     "MolecularFormula": "CuH10O9S",
+     "MolecularWeight": "249.69",
+     "IUPACName": "copper;sulfate;pentahydrate"
+   }
+   ```
+   - Наша молярная масса: `249.677` г/моль
+   - Масса из PubChem: `"249.69"` (также **строка**)
+   - Расхождение: `0.005%`
+
+### б) Формула Хилла против `MolecularFormula` из PubChem
+
+- Для `C9H8O4`: `hillFormula` → `"C9H8O4"`, PubChem `MolecularFormula` → `"C9H8O4"` (полное совпадение).
+- Для `CuSO4·5H2O`: `hillFormula` → `"CuH10O9S"` (без углерода элементы идут строго по алфавиту: `Cu`, `H`, `O`, `S`), PubChem `MolecularFormula` → `"CuH10O9S"` (полное совпадение).
+
+### в) Элементы 104–119 в таблице Менделеева (`atomic_mass`)
+
+В файле `PeriodicTableJSON.json` (119 элементов) у элементов с номерами **104–119** (`Rf` = `267`, …, `Og` = `294`, `Uue` = `315`) в поле `atomic_mass` записаны **целые числа** (массовое число наиболее долгоживущего или предсказанного изотопа, так как стабильных изотопов у этих элементов нет).
+В приложении рядом с такими элементами в таблице калькулятора отображается метка `изотоп`, в сетке таблицы Менделеева — звёздочка `*`, а на странице `/element/:symbol` — пояснение о массовом числе изотопа.
+
+## Запуск и тесты
+
+```bash
+npm install
+npm run dev      # режим разработки
+npm test         # запуск vitest (18 тестов)
+npm run build    # продакшн-сборка
+```
