@@ -1,122 +1,99 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useReducer, useState } from 'react';
+import { NavLink, Route, Routes } from 'react-router-dom';
+import { loadElements } from './api/data.js';
+import { initialSaved, savedReducer } from './lib/chem.js';
+import { loadSavedFromStorage, saveSavedToStorage } from './lib/storage.js';
+import CalculatorPage from './pages/CalculatorPage.jsx';
+import ElementDetailPage from './pages/ElementDetailPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+import PeriodicTablePage from './pages/PeriodicTablePage.jsx';
+import SavedPage from './pages/SavedPage.jsx';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [elementsData, setElementsData] = useState({
+    elements: [],
+    masses: null,
+    bySymbol: null,
+    loading: true,
+    error: null,
+  });
+
+  const [saved, dispatchSaved] = useReducer(savedReducer, initialSaved, loadSavedFromStorage);
+
+  useEffect(() => {
+    saveSavedToStorage(saved);
+  }, [saved]);
+
+  useEffect(() => {
+    let active = true;
+    loadElements()
+      .then((data) => {
+        if (!active) return;
+        setElementsData({ ...data, loading: false, error: null });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setElementsData({
+          elements: [],
+          masses: null,
+          bySymbol: null,
+          loading: false,
+          error: err?.message || 'Не удалось загрузить таблицу Менделеева',
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <NavLink to="/" className="brand">
+            Химический калькулятор
+          </NavLink>
+          <nav className="nav-links" aria-label="Основная навигация">
+            <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              Калькулятор
+            </NavLink>
+            <NavLink to="/table" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              Таблица Менделеева
+            </NavLink>
+            <NavLink to="/saved" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
+              Избранное ({saved.length})
+            </NavLink>
+          </nav>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <main className="main-content">
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <CalculatorPage
+                elementsData={elementsData}
+                saved={saved}
+                dispatchSaved={dispatchSaved}
+              />
+            }
+          />
+          <Route path="/table" element={<PeriodicTablePage elementsData={elementsData} />} />
+          <Route path="/element/:symbol" element={<ElementDetailPage elementsData={elementsData} />} />
+          <Route
+            path="/saved"
+            element={
+              <SavedPage
+                elementsData={elementsData}
+                saved={saved}
+                dispatchSaved={dispatchSaved}
+              />
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+    </div>
+  );
 }
-
-export default App
